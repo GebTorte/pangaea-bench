@@ -76,7 +76,12 @@ class THOR_Encoder(Encoder):
                 exc,
             )
             self.thor_model = None
-            self._fallback_projection = nn.Identity()
+            self._fallback_projection = nn.Conv2d(
+                in_channels=sum(len(v) for v in self.input_bands.values()),
+                out_channels=self.embed_dim,
+                kernel_size=1,
+                bias=True,
+            )
             return
 
         try:
@@ -230,18 +235,42 @@ class THOR_Encoder(Encoder):
             }
         return metadata
 
+    def _tokens_to_feature_map(self, tokens: torch.Tensor, height: int, width: int) -> torch.Tensor:
+        """Convert THOR token features to a BxCxHxW feature map."""
+        if tokens.dim() == 2:
+            tokens = tokens.unsqueeze(1)
+        if tokens.dim() != 3:
+            return tokens
+
+        batch_size, token_count, channels = tokens.shape
+        grid_size = int(token_count ** 0.5)
+        if grid_size * grid_size != token_count:
+            grid_size = max(1, int((height * width / token_count) ** 0.5))
+            grid_height = max(1, round(height / grid_size))
+            grid_width = max(1, token_count // grid_height)
+            if grid_height * grid_width != token_count:
+                grid_height = grid_size
+                grid_width = token_count // grid_height
+        else:
+            grid_height = grid_size
+            grid_width = grid_size
+
+        return tokens.transpose(1, 2).reshape(batch_size, channels, grid_height, grid_width)
+
     def _fallback_forward(self, x: dict[str, torch.Tensor]) -> list[torch.Tensor]:
         """Compatibility path that preserves the PANGAEA encoder contract without a native THOR model."""
         if not isinstance(x, dict):
             raise TypeError("PANGAEA encoders expect a dict of modality tensors.")
 
         stacked = []
+        input_height = input_width = self.input_size
         for modality, tensor in x.items():
             if tensor is None:
                 continue
             tensor = tensor.to(torch.float32)
             if tensor.dim() == 5:
                 tensor = tensor[:, :, 0]
+            input_height, input_width = tensor.shape[-2], tensor.shape[-1]
             stacked.append(tensor)
 
         if not stacked:
@@ -249,10 +278,10 @@ class THOR_Encoder(Encoder):
 
         fused = torch.cat(stacked, dim=1)
         feat = self._fallback_projection(fused)
-        if feat.dim() == 4:
-            return [feat]
-        feat = feat.view(feat.shape[0], feat.shape[1], feat.shape[-2], feat.shape[-1])
-        return [feat]
+        if feat.dim() != 4:
+            feat = feat.view(feat.shape[0], feat.shape[1], input_height, input_width)
+
+        return [feat.clone() for _ in self.output_layers]
 
     def forward(self, x: dict[str, torch.Tensor]) -> list[torch.Tensor]:
         """PANGAEA-compatible forward pass.
@@ -267,22 +296,30 @@ class THOR_Encoder(Encoder):
                     raise ValueError("No valid THOR input data found in the passed modality dict.")
 
                 metadata = self._build_thor_metadata(thor_input)
-                ground_cover = self._resolve_ground_cover(x) # TODO check if necessary
-                output = self.thor_model(
+                ground_cover = self._resolve_ground_cover(x)
+                sample_tensor = next(iter(thor_input.values()))
+                height, width = sample_tensor.shape[-2], sample_tensor.shape[-1]
+
+                intermediates = self.thor_model.forward_intermediates(
                     thor_input,
                     metadata=metadata,
-                    ground_cover=ground_cover, # self.ground_covers[0], <-- replaced with resolved cover
+                    ground_cover=ground_cover,
+                    indices=list(self.output_layers),
+                    norm=True,
+                    intermediates_only=True,
                     return_channel_params=False,
                 )
 
-                if isinstance(output, tuple):
-                    output = output[0] if len(output) > 0 else output
-                if isinstance(output, list):
-                    return output
-                if isinstance(output, torch.Tensor):
-                    if output.dim() == 3:
-                        return [output.unsqueeze(1)]
-                    return [output]
+                features = []
+                for intermediate in intermediates:
+                    features.append(self._tokens_to_feature_map(intermediate, height, width))
+
+                if len(features) != len(self.output_layers):
+                    raise ValueError(
+                        f"THOR returned {len(features)} intermediate features; "
+                        f"expected {len(self.output_layers)}"
+                    )
+                return features
             except Exception as exc:  # pragma: no cover - depends on actual THOR initialization
                 logger.warning(
                     "Native THOR forward pass failed. Falling back to compatibility path. Error: %s",
