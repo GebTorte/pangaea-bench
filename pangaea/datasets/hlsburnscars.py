@@ -174,7 +174,7 @@ class HLSBurnScars(RawGeoFMDataset):
 
         return output
 
-    @staticmethod
+    #@staticmethod
     def download(self, silent=False):
         output_path = pathlib.Path(self.root_path)
         url = self.download_url
