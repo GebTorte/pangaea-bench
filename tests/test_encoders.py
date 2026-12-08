@@ -73,7 +73,7 @@ def test_encoder_input_shape(config_name: str) -> None:
         # fake data
         B, T = 2, 1
         data = {}
-        for modality, bands in encoder.input_bands:
+        for modality, bands in encoder.input_bands.items():
             n_bands = len(bands)
             H = W = encoder.input_size
             if encoder.multi_temporal:
