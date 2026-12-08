@@ -98,7 +98,13 @@ class THOR_Encoder(Encoder):
 
             if self.native_model_name in MODELS.models:
                 factory = MODELS.get_model(self.native_model_name)
-                self.thor_model = factory(input_params=input_params, embed_dim=self.embed_dim)
+                self.thor_model = factory(input_params=input_params)
+                self.embed_dim = self.thor_model.embed_dim
+                self.output_dim = (
+                    [self.embed_dim for _ in self.output_layers]
+                    if isinstance(self.embed_dim, int)
+                    else list(self.embed_dim)
+                )
             else:
                 self.thor_model = ThorViTEncoder(
                     input_params=input_params,
