@@ -7,7 +7,7 @@ native_model: thor_vit_base_encoder_alibi_patch_size_embed_v1
 embed_dim: 768
 input_size: 224
 ground_covers:
-  - 960
+  - 2240
 
 input_bands:
   optical:

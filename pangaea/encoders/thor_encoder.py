@@ -330,11 +330,11 @@ class THOR_Encoder(Encoder):
                 return features
             except Exception as exc:  # pragma: no cover - depends on actual THOR initialization
                 logger.warning(
-                    "Native THOR forward pass failed. Falling back to compatibility path. Error: %s",
+                    "Native THOR forward pass failed. Error: %s",
                     exc,
                 )
 
-        return self._fallback_forward(x)
+        # return self._fallback_forward(x)
 
     def load_encoder_weights(self, logger: Logger) -> None:
         """THOR weights are loaded by the native model factory if available."""
