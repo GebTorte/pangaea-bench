@@ -59,8 +59,9 @@ class THOR_Encoder(Encoder):
 
         self.ground_covers = list(ground_covers) if ground_covers is not None else [input_size]
         self.native_model_name = native_model or model_name
+        logger.info("THOR adapter initialized with native model: %s", self.native_model_name)
         self.thor_model = None
-        self._fallback_projection = None
+        #self._fallback_projection = None
 
         self._build_native_thor_model()
 
@@ -70,18 +71,18 @@ class THOR_Encoder(Encoder):
             from thor.core.model_registry import MODELS
             from thor.models.thor_vit import ThorViTEncoder
         except Exception as exc:  # pragma: no cover - environment-dependent path
-            logger.warning(
-                "THOR repo not available in the current Python environment; using a compatibility adapter. "
+            logger.error(
+                "THOR repo not available in the current Python environment"
                 "Install the THOR package or add the repo to PYTHONPATH. Original error: %s",
                 exc,
             )
-            self.thor_model = None
-            self._fallback_projection = nn.Conv2d(
-                in_channels=sum(len(v) for v in self.input_bands.values()),
-                out_channels=self.embed_dim,
-                kernel_size=1,
-                bias=True,
-            )
+            #self.thor_model = None
+            #self._fallback_projection = nn.Conv2d(
+            #    in_channels=sum(len(v) for v in self.input_bands.values()),
+            #    out_channels=self.embed_dim,
+            #    kernel_size=1,
+            #    bias=True,
+            #)
             return
 
         try:
@@ -115,19 +116,20 @@ class THOR_Encoder(Encoder):
                 )
             logger.info("Initialized native THOR model adapter for %s", self.native_model_name)
         except Exception as exc:  # pragma: no cover - model-specific compatibility issues
-            logger.warning(
-                "Native THOR model could not be instantiated with this dataset contract; using compatibility mode. "
+            logger.error(
+                "Native THOR model could not be instantiated with this dataset contract"
                 "This adapter is still valid for interface-level integration, but full performance fidelity requires a "
                 "THOR config compatible with the PANGAEA dataset preprocessing. Error: %s",
                 exc,
             )
             self.thor_model = None
-            self._fallback_projection = nn.Conv2d(
-                in_channels=sum(len(v) for v in self.input_bands.values()),
-                out_channels=self.embed_dim,
-                kernel_size=1,
-                bias=True,
-            )
+            #self._fallback_projection = nn.Conv2d(
+            #    in_channels=sum(len(v) for v in self.input_bands.values()),
+            #    out_channels=self.embed_dim,
+            #    kernel_size=1,
+            #    bias=True,
+            # )
+            return
 
     @staticmethod
     def _get_band_gsd(product: str, band: str) -> int:
@@ -270,7 +272,7 @@ class THOR_Encoder(Encoder):
 
         stacked = []
         input_height = input_width = self.input_size
-        for modality, tensor in x.items():
+        for _, tensor in x.items():
             if tensor is None:
                 continue
             tensor = tensor.to(torch.float32)
@@ -345,6 +347,6 @@ class THOR_Encoder(Encoder):
         """Freeze the encoder parameters to prevent gradient updates."""
         if self.thor_model is not None:
             super().freeze()
-        else:
-            for param in self._fallback_projection.parameters():
-                param.requires_grad = False
+        #else:
+        #    for param in self._fallback_projection.parameters():
+        #        param.requires_grad = False
