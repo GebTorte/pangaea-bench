@@ -64,6 +64,7 @@ class THOR_Encoder(Encoder):
         #self._fallback_projection = None
 
         self._build_native_thor_model()
+        
 
     def _build_native_thor_model(self) -> None:
         """Attempt to initialize the native THOR model if the THOR repo is available."""
@@ -93,7 +94,7 @@ class THOR_Encoder(Encoder):
                 "groups": [list(channels.keys())],
                 "cls_token_type": "pooled",
                 "encoder_pos_type": "alibi",
-                "use_flexivit": True,
+                "use_flexivit": False,
                 "flexivit_ref_patch_size": 4,
             }
 
@@ -329,12 +330,13 @@ class THOR_Encoder(Encoder):
                     )
                 return features
             except Exception as exc:  # pragma: no cover - depends on actual THOR initialization
-                logger.warning(
-                    "Native THOR forward pass failed. Error: %s",
+                logger.error(
+                    "Native THOR forward pass failed: %s",
                     exc,
                 )
+                raise RuntimeError("Native THOR forward pass failed") from exc
 
-        # return self._fallback_forward(x)
+        raise RuntimeError("THOR native model is not initialized")
 
     def load_encoder_weights(self, logger: Logger) -> None:
         """THOR weights are loaded by the native model factory if available."""
