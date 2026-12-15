@@ -94,7 +94,7 @@ class THOR_Encoder(Encoder):
                 "groups": [list(channels.keys())],
                 "cls_token_type": "pooled",
                 "encoder_pos_type": "alibi",
-                "use_flexivit": False,
+                "use_flexivit": False, # possibly set to True if using a flexivit model
                 "flexivit_ref_patch_size": 4,
             }
 
