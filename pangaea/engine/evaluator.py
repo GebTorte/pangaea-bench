@@ -452,8 +452,8 @@ class SegEvaluator(Evaluator):
             valid_mask = target != self.ignore_index
             pred, target = pred[valid_mask], target[valid_mask]
 
-            pred = pred.to(torch.long).reshape(-1)
-            target = target.to(torch.long).reshape(-1)
+            #pred = pred.to(torch.long).reshape(-1)
+            #target = target.to(torch.long).reshape(-1)
 
             count = torch.bincount(
                 pred * self.num_classes + target,
