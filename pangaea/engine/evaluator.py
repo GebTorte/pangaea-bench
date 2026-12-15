@@ -452,11 +452,13 @@ class SegEvaluator(Evaluator):
             valid_mask = target != self.ignore_index
             pred, target = pred[valid_mask], target[valid_mask]
 
-            if pred.ndim > target.ndim:
-                pred = pred.argmax(dim=1)
+            pred = pred.to(torch.long).reshape(-1)
+            target = target.to(torch.long).reshape(-1)
+
             count = torch.bincount(
-                (pred * self.num_classes + target), minlength=self.num_classes ** 2
-            ) # added casting to long to avoid potential issues with torch.bincount
+                pred * self.num_classes + target,
+                minlength=self.num_classes ** 2,
+            )
             confusion_matrix += count.view(self.num_classes, self.num_classes)
 
         torch.distributed.all_reduce(
