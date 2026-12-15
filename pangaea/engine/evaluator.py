@@ -452,7 +452,7 @@ class SegEvaluator(Evaluator):
             valid_mask = target != self.ignore_index
             pred, target = pred[valid_mask], target[valid_mask]
             count = torch.bincount(
-                (pred * self.num_classes + target), minlength=self.num_classes ** 2
+                (pred * self.num_classes + target).long(), minlength=self.num_classes ** 2
             )
             confusion_matrix += count.view(self.num_classes, self.num_classes)
 
