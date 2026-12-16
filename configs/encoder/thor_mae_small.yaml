@@ -5,7 +5,7 @@ model_name: thor_mae_small_alibi_patch_size_embed_v1
 native_model: thor_mae_small_alibi_patch_size_embed_v1
 embed_dim: 384
 input_size: 224
-ground_covers: [960]
+ground_covers: [2240, 2240]
 input_bands:
   optical: [B4, B3, B2]
 output_layers: [3, 5, 7, 11]
